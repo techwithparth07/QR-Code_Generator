@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>QR Code Forge & Studio — Full</title>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- three.js first (needed by Vanta) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+
+  <!-- Vanta effects -->
+  <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.net.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.waves.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.dots.min.js"></script>
+  <!-- New 3D themes -->
+  <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.globe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.halo.min.js"></script>
+
+  <!-- qr-code-styling (pin to a stable RC compatible with gradient options and update API) -->
+  <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.6.0-rc.1/lib/qr-code-styling.js"></script>
+
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #020617; }
+    .animated-bg-css { position: fixed; top:0; left:0; width:100%; height:100vh;
+      background: linear-gradient(-45deg,#020617,#1e40af,#5b21b6,#be185d);
+      background-size:200% 200%; animation: gradient-animation 25s ease infinite; z-index:-1; }
+    @keyframes gradient-animation{ 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+    #vanta-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+    .glass-panel { background: rgba(15,23,42,0.72); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border:1px solid rgba(255,255,255,0.06); }
+    .tab-btn{ transition:all .15s ease; border-bottom:2px solid transparent; padding-bottom:8px; white-space:nowrap; }
+    .tab-btn.active { color: #60a5fa; border-bottom-color:#60a5fa; }
+    .tab-content { display:none; }
+    .tab-content.active { display:block; }
+    .accordion-content { max-height:0; overflow:hidden; transition:max-height .25s ease-out; }
+    input[type="color"]{ appearance:none; background-color:transparent; border:none; cursor:pointer; width:40px; height:40px; }
+    input[type="color"]::-webkit-color-swatch-wrapper{ padding:0 }
+    input[type="color"]::-webkit-color-swatch{ border-radius:8px; border:2px solid #475569 }
+    #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); padding:12px 20px; border-radius:10px; color:#fff; opacity:0; visibility:hidden; transition: all .25s; z-index:2000; font-weight:600; }
+    #toast.show{ opacity:1; visibility:visible; }
+    #toast.success{ background:#16a34a }
+    #toast.error{ background:#be123c }
+    .custom-scrollbar::-webkit-scrollbar{ width:6px }
+    .custom-scrollbar::-webkit-scrollbar-thumb{ background:#475569; border-radius:10px }
+    .rotate-180{ transform: rotate(180deg); }
+  </style>
+</head>
+<body class="text-slate-300">
+  <div id="animated-bg-css" class="animated-bg-css"></div>
+  <div id="vanta-bg" aria-hidden="true"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <div class="container mx-auto p-4 lg:p-8 max-w-7xl">
+    <div class="text-center mb-10">
+      <h1 class="text-4xl lg:text-5xl font-extrabold text-white tracking-tight">QR Code Forge & Studio</h1>
+      <p class="mt-3 max-w-2xl mx-auto text-lg text-slate-400">Create stylish QR codes with logo, gradients, and more.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+      <!-- Controls -->
+      <div class="lg:col-span-2 glass-panel p-6 rounded-2xl shadow-2xl custom-scrollbar overflow-y-auto" style="max-height:85vh;">
+        <div class="mb-6">
+          <div class="flex border-b border-slate-700 space-x-1 overflow-x-auto">
+            <button class="tab-btn active text-xs sm:text-sm font-semibold py-2 px-2" data-tab="text">Text/URL</button>
+            <button class="tab-btn text-xs sm:text-sm font-semibold py-2 px-2" data-tab="wifi">Wi‑Fi</button>
+            <button class="tab-btn text-xs sm:text-sm font-semibold py-2 px-2" data-tab="vcard">vCard</button>
+            <button class="tab-btn text-xs sm:text-sm font-semibold py-2 px-2" data-tab="sms">SMS</button>
+            <button class="tab-btn text-xs sm:text-sm font-semibold py-2 px-2" data-tab="event">Event</button>
+            <button class="tab-btn text-xs sm:text-sm font-semibold py-2 px-2" data-tab="location">Location</button>
+          </div>
+
+          <div id="tab-content-container" class="mt-4 text-white">
+            <div id="text-tab" class="tab-content active">
+              <textarea id="qr-data" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" rows="4" placeholder="Enter text or URL..."></textarea>
+            </div>
+
+            <div id="wifi-tab" class="tab-content space-y-3">
+              <input type="text" id="wifi-ssid" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" placeholder="Network Name (SSID)" autocomplete="off">
+              <input type="password" id="wifi-password" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" placeholder="Password" autocomplete="off">
+              <select id="wifi-encryption" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg">
+                <option value="WPA">WPA/WPA2</option>
+                <option value="WPA2">WPA2</option>
+                <option value="WPA3">WPA3</option>
+                <option value="WEP">WEP</option>
+                <option value="nopass">None</option>
+              </select>
+              <label class="flex items-center gap-2 text-sm text-slate-300">
+                <input id="wifi-hidden" type="checkbox" class="accent-blue-500"> Hidden SSID
+              </label>
+            </div>
+
+            <div id="vcard-tab" class="tab-content space-y-3">
+              <input type="text" id="vcard-name" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" placeholder="Full Name">
+              <input type="text" id="vcard-company" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" placeholder="Company">
+              <input type="tel" id="vcard-phone" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" placeholder="Phone">
+              <input type="email" id="vcard-email" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" placeholder="Email">
+            </div>
+
+            <div id="sms-tab" class="tab-content space-y-3">
+              <input type="tel" id="sms-phone" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" placeholder="Phone Number">
+              <textarea id="sms-message" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" rows="3" placeholder="SMS Message..."></textarea>
+            </div>
+
+            <div id="event-tab" class="tab-content space-y-3">
+              <input type="text" id="event-title" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" placeholder="Event Title">
+              <label class="text-xs text-slate-400 block pt-2">Start Time</label>
+              <input type="datetime-local" id="event-start" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg">
+              <label class="text-xs text-slate-400 block pt-2">End Time</label>
+              <input type="datetime-local" id="event-end" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg">
+              <input type="text" id="event-location" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" placeholder="Location">
+            </div>
+
+            <div id="location-tab" class="tab-content space-y-3">
+              <label class="text-sm text-slate-300">Address / Place</label>
+              <input type="text" id="location-address" class="w-full p-3 bg-slate-800 border border-slate-600 rounded-lg" placeholder="E.g., Taj Mahal, Agra, India">
+              <p class="text-xs text-slate-400 mt-1">Encodes a Google Maps link for the location.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="accordion-item">
+            <button class="accordion-header w-full flex justify-between items-center p-3 bg-slate-800 rounded-lg">
+              <span class="font-semibold text-white">Colors & Gradients</span>
+              <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            <div class="accordion-content pt-4 space-y-4">
+              <div class="flex items-center justify-around">
+                <div><label class="text-xs text-slate-400 block text-center mb-1">Dots</label><input type="color" id="color-dark" value="#0f172a"></div>
+                <div><label class="text-xs text-slate-400 block text-center mb-1">Background</label><input type="color" id="color-light" value="#ffffff"></div>
+                <div><label class="text-xs text-slate-400 block text-center mb-1">Grad. Start</label><input type="color" id="color-gradient-start" value="#3b82f6"></div>
+                <div><label class="text-xs text-slate-400 block text-center mb-1">Grad. End</label><input type="color" id="color-gradient-end" value="#be185d"></div>
+              </div>
+              <select id="gradient-type" class="w-full p-2 bg-slate-700 border-slate-600 rounded-lg text-sm text-white">
+                <option value="none">Solid Color</option>
+                <option value="linear">Linear Gradient</option>
+                <option value="radial">Radial Gradient</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="accordion-item">
+            <button class="accordion-header w-full flex justify-between items-center p-3 bg-slate-800 rounded-lg">
+              <span class="font-semibold text-white">Shapes & Style</span>
+              <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            <div class="accordion-content pt-4 space-y-4">
+              <div class="grid grid-cols-2 gap-4">
+                <select id="dots-style" class="w-full p-2 bg-slate-700 border-slate-600 rounded-lg text-sm text-white">
+                  <option value="square">Square</option>
+                  <option value="dots">Dots</option>
+                  <option value="rounded">Rounded</option>
+                  <option value="extra-rounded">Extra Rounded</option>
+                  <option value="classy">Classy</option>
+                  <option value="classy-rounded">Classy Rounded</option>
+                </select>
+                <select id="corners-style" class="w-full p-2 bg-slate-700 border-slate-600 rounded-lg text-sm text-white">
+                  <option value="square">Square</option>
+                  <option value="dot">Dot</option>
+                  <option value="extra-rounded">Extra Rounded</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-semibold text-slate-300">Error Correction</label>
+                <select id="error-correction" class="w-full p-2 bg-slate-700 border-slate-600 rounded-lg text-sm text-white mt-1">
+                  <option value="L">Low (7%)</option>
+                  <option value="M">Medium (15%)</option>
+                  <option value="Q">Quartile (25%)</option>
+                  <option value="H" selected>High (30%)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="accordion-item">
+            <button class="accordion-header w-full flex justify-between items-center p-3 bg-slate-800 rounded-lg">
+              <span class="font-semibold text-white">Logo</span>
+              <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            <div class="accordion-content pt-4 space-y-4">
+              <input type="file" id="logo-upload" class="hidden" accept="image/*">
+              <label for="logo-upload" class="cursor-pointer border-2 border-dashed border-slate-600 rounded-lg p-4 text-center block text-slate-400 hover:border-blue-500 hover:bg-slate-700/50 flex items-center justify-center space-x-3">
+                <img id="logo-preview" class="h-10 w-10 object-contain hidden" src="" alt="Logo Preview">
+                <span id="logo-placeholder">Click to upload logo</span>
+              </label>
+              <button id="remove-logo" class="hidden w-full text-xs text-red-400 hover:text-red-300 mt-2">Remove Logo</button>
+              <div>
+                <label class="block text-sm font-semibold text-slate-300">Logo Size: <span id="logo-size-value">40</span>%</label>
+                <input type="range" id="logo-size-slider" min="10" max="80" value="40" class="w-full mt-1">
+              </div>
+            </div>
+          </div>
+
+          <div class="accordion-item">
+            <button class="accordion-header w-full flex justify-between items-center p-3 bg-slate-800 rounded-lg">
+              <span class="font-semibold text-white">UI & Background</span>
+              <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            <div class="accordion-content pt-4 space-y-4">
+              <div>
+                <label for="theme-selector" class="block text-sm font-semibold text-slate-300">Background Theme</label>
+                <select id="theme-selector" class="w-full p-2 bg-slate-700 border-slate-600 rounded-lg text-sm text-white mt-1">
+                  <option value="gradient">Animated Gradient</option>
+                  <option value="globe">3D Globe</option>
+                  <option value="halo">Neon Halo</option>
+                  <option value="net">Cyber Net</option>
+                  <option value="waves">Liquid Waves</option>
+                  <option value="dots">Particle Dots</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <hr class="my-6 border-slate-700">
+
+        <div class="flex items-center justify-between">
+          <label for="live-preview-toggle" class="font-semibold text-white">Live Preview</label>
+          <button id="live-preview-toggle" type="button" class="bg-gray-600 relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out" role="switch" aria-checked="false" aria-label="Toggle live preview">
+            <span id="live-toggle-knob" class="translate-x-0 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"></span>
+          </button>
+        </div>
+
+        <button id="generate-btn" class="w-full bg-gradient-to-r from-blue-600 to-indigo-700 hover:opacity-90 text-white font-bold py-4 mt-6 rounded-lg shadow-lg transition transform hover:scale-105">Generate QR Code</button>
+      </div>
+
+      <!-- Preview -->
+      <div class="lg:col-span-3 glass-panel p-6 rounded-2xl shadow-2xl flex flex-col items-center justify-center">
+        <div class="relative w-full max-w-md h-auto aspect-square p-2 bg-white rounded-xl shadow-inner mb-6">
+          <div id="qr-code-preview" class="w-full h-full flex items-center justify-center" aria-label="QR code preview"></div>
+          <div id="preview-overlay" class="absolute inset-0 bg-white/80 backdrop-blur-sm rounded-xl hidden items-center justify-center text-center p-4">
+            <p id="overlay-text" class="text-slate-700 font-semibold text-xl"></p>
+          </div>
+        </div>
+
+        <div id="download-container" class="w-full max-w-md space-y-3 invisible">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+            <button id="copy-btn" class="w-full bg-slate-600 hover:bg-slate-700 text-white font-bold py-3 px-2 rounded-lg shadow-md transition">Copy</button>
+            <button id="download-png-btn" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-2 rounded-lg shadow-md transition">Download PNG</button>
+            <button id="download-svg-btn" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-2 rounded-lg shadow-md transition">Download SVG</button>
+            <button id="download-webp-btn" class="w-full bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-3 px-2 rounded-lg shadow-md transition">Download WEBP</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // helpers
+  const getEl = id => document.getElementById(id);
+  const showToast = (msg, type='success') => {
+    const t = getEl('toast'); t.textContent = msg;
+    t.className = `show ${type}`;
+    setTimeout(()=> t.className = '', 3000);
+  };
+  const showOverlay = msg => {
+    const overlay = getEl('preview-overlay');
+    overlay.classList.remove('hidden'); overlay.classList.add('flex');
+    getEl('overlay-text').textContent = msg;
+  };
+  const hideOverlay = () => {
+    const overlay = getEl('preview-overlay');
+    overlay.classList.add('hidden'); overlay.classList.remove('flex');
+  };
+
+  // library checks
+  const hasQRCodeStyling = typeof QRCodeStyling !== 'undefined';
+  if (!hasQRCodeStyling) {
+    showOverlay('Error: QR Code library failed to load. Check network or ad‑blocker.');
+    console.error('QRCodeStyling is undefined — CDN failed to load or is blocked.');
+    return;
+  }
+
+  // state
+  let currentLogo = null;
+  let isLivePreview = false;
+  let vantaEffect = null;
+  const downloadContainer = getEl('download-container');
+
+  // create QR instance once
+  const qrCode = new QRCodeStyling({
+    width: 500,
+    height: 500,
+    margin: 10,
+    data: '',
+    dotsOptions: { color: getEl('color-dark').value, type: 'square' },
+    backgroundOptions: { color: getEl('color-light').value },
+    qrOptions: { errorCorrectionLevel: getEl('error-correction').value }
+  });
+  getEl('qr-code-preview').innerHTML = '';
+  qrCode.append(getEl('qr-code-preview'));
+
+  // format helpers
+  const dt = s => s ? s.replace(/[-:]/g, '').replace('T','') + '00' : '';
+
+  const buildWifiString = () => {
+    const ssid = (getEl('wifi-ssid').value || '').replace(/([;,:\\"])/g, '\\$1');
+    const pass = (getEl('wifi-password').value || '').replace(/([;,:\\"])/g, '\\$1');
+    const enc = getEl('wifi-encryption').value || 'WPA';
+    const hidden = getEl('wifi-hidden').checked ? 'H:true;' : '';
+    return `WIFI:S:${ssid};T:${enc};P:${pass};${hidden};`;
+  };
+
+  const buildVCard = () => {
+    const name = getEl('vcard-name').value || '';
+    const company = getEl('vcard-company').value || '';
+    const phone = getEl('vcard-phone').value || '';
+    const email = getEl('vcard-email').value || '';
+    return [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      `FN:${name}`,
+      company ? `ORG:${company}` : '',
+      phone ? `TEL;TYPE=CELL:${phone}` : '',
+      email ? `EMAIL:${email}` : '',
+      'END:VCARD'
+    ].filter(Boolean).join('\n');
+  };
+
+  const buildEventICS = () => {
+    const title = getEl('event-title').value || '';
+    const start = getEl('event-start').value ? `DTSTART:${dt(getEl('event-start').value)}` : '';
+    const end = getEl('event-end').value ? `DTEND:${dt(getEl('event-end').value)}` : '';
+    const loc = getEl('event-location').value || '';
+    return [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//QR Code Forge//EN',
+      'BEGIN:VEVENT',
+      `SUMMARY:${title}`,
+      start,
+      end,
+      `LOCATION:${loc}`,
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ].filter(Boolean).join('\n');
+  };
+
+  const buildLocation = () => {
+    const address = (getEl('location-address').value || '').trim();
+    return address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : '';
+  };
+
+  // main generator
+  const generateQrCode = () => {
+    showOverlay('Generating...');
+    downloadContainer.classList.add('invisible');
+
+    const activeTab = document.querySelector('.tab-btn.active')?.dataset.tab || 'text';
+    let data = '';
+
+    try {
+      switch (activeTab) {
+        case 'wifi':
+          data = buildWifiString();
+          break;
+        case 'vcard':
+          data = buildVCard();
+          break;
+        case 'sms':
+          data = `SMSTO:${getEl('sms-phone').value || ''}:${getEl('sms-message').value || ''}`;
+          break;
+        case 'event':
+          data = buildEventICS();
+          break;
+        case 'location':
+          data = buildLocation();
+          break;
+        default:
+          data = getEl('qr-data').value || '';
+      }
+      if (!data.trim()) { showOverlay('Please enter content.'); return; }
+    } catch (err) {
+      console.error('[DATA PREP]', err);
+      showOverlay('Error preparing data.');
+      return;
+    }
+
+    // color options with optional gradient
+    const gradientType = getEl('gradient-type').value;
+    let colorOptions = { color: getEl('color-dark').value };
+    if (gradientType !== 'none') {
+      colorOptions = {
+        gradient: {
+          type: gradientType,
+          colorStops: [
+            { offset: 0, color: getEl('color-gradient-start').value },
+            { offset: 1, color: getEl('color-gradient-end').value }
+          ]
+        }
+      };
+    }
+
+    // update QR
+    qrCode.update({
+      data,
+      image: currentLogo,
+      dotsOptions: { ...colorOptions, type: getEl('dots-style').value },
+      backgroundOptions: { color: getEl('color-light').value },
+      cornersSquareOptions: { type: getEl('corners-style').value, ...colorOptions },
+      qrOptions: { errorCorrectionLevel: getEl('error-correction').value },
+      imageOptions: {
+        imageSize: (getEl('logo-size-slider').value || 40) / 100,
+        margin: 8,
+        hideBackgroundDots: true
+      }
+    });
+
+    hideOverlay();
+    downloadContainer.classList.remove('invisible');
+  };
+
+  // Vanta theme
+  const setVantaTheme = (theme) => {
+    if (vantaEffect && typeof vantaEffect.destroy === 'function') {
+      vantaEffect.destroy();
+      vantaEffect = null;
+    }
+    getEl('animated-bg-css').style.display = 'none';
+    getEl('vanta-bg').style.display = 'block';
+
+    const safeFallback = () => {
+      getEl('vanta-bg').style.display = 'none';
+      getEl('animated-bg-css').style.display = 'block';
+    };
+
+    try {
+      if (typeof THREE === 'undefined') {
+        console.warn('THREE not found, using CSS gradient fallback.');
+        safeFallback();
+        return;
+      }
+
+      switch (theme) {
+        case 'net':
+          vantaEffect = VANTA.NET({
+            el: "#vanta-bg",
+            mouseControls: true, touchControls: true, gyroControls: false,
+            minHeight: 200.00, minWidth: 200.00, scale: 1.00, scaleMobile: 1.00,
+            color: 0x3b82f6, backgroundColor: 0x020617, points: 12.00, maxDistance: 22.00, spacing: 18.00
+          });
+          break;
+        case 'waves':
+          vantaEffect = VANTA.WAVES({
+            el: "#vanta-bg",
+            mouseControls: true, touchControls: true, gyroControls: false,
+            minHeight: 200.00, minWidth: 200.00, scale: 1.00, scaleMobile: 1.00,
+            color: 0x1e40af, shininess: 35.00, waveHeight: 15.00, waveSpeed: 0.85, zoom: 0.85
+          });
+          break;
+        case 'dots':
+          vantaEffect = VANTA.DOTS({
+            el: "#vanta-bg",
+            mouseControls: true, touchControls: true, gyroControls: false,
+            minHeight: 200.00, minWidth: 200.00, scale: 1.00, scaleMobile: 1.00,
+            color: 0x4f46e5, color2: 0xbe185d, backgroundColor: 0x020617, size: 3.50, spacing: 40.00
+          });
+          break;
+        case 'globe':
+          // Premium, tech-like hero background
+          vantaEffect = VANTA.GLOBE({
+            el: "#vanta-bg",
+            mouseControls: true, touchControls: true, gyroControls: false,
+            minHeight: 200.00, minWidth: 200.00, scale: 1.00, scaleMobile: 1.00,
+            color: 0x3b82f6, color2: 0xbe185d, backgroundColor: 0x020617,
+            size: 1.1 // subtle scale
+          });
+          break;
+        case 'halo':
+          // Neon ring ambient glow
+          vantaEffect = VANTA.HALO({
+            el: "#vanta-bg",
+            mouseControls: true, touchControls: true, gyroControls: true,
+            minHeight: 200.00, minWidth: 200.00, scale: 1.00, scaleMobile: 1.00,
+            backgroundColor: 0x020617,
+            amplitudeFactor: 1.2,
+            size: 1.3,
+            xOffset: 0.2,
+            yOffset: 0.15,
+            baseColor: 0x1e40af,
+            shininess: 35,
+            // color option is internally computed; baseColor provides brand tint
+          });
+          break;
+        case 'gradient':
+        default:
+          safeFallback();
+      }
+    } catch (e) {
+      console.error("Vanta.js Error: ", e);
+      safeFallback();
+    }
+  };
+
+  const liveUpdateHandler = () => generateQrCode();
+  const toggleLivePreview = (enabled) => {
+    document.querySelectorAll('input, select, textarea').forEach(i => {
+      if (enabled) i.addEventListener('input', liveUpdateHandler);
+      else i.removeEventListener('input', liveUpdateHandler);
+    });
+  };
+
+  // wiring
+  getEl('generate-btn').addEventListener('click', generateQrCode);
+  getEl('theme-selector').addEventListener('change', (e) => setVantaTheme(e.target.value));
+
+  getEl('live-preview-toggle').addEventListener('click', (e) => {
+    isLivePreview = !isLivePreview;
+    e.currentTarget.setAttribute('aria-checked', String(isLivePreview));
+    e.currentTarget.classList.toggle('bg-blue-600', isLivePreview);
+    e.currentTarget.classList.toggle('bg-gray-600', !isLivePreview);
+    getEl('live-toggle-knob').classList.toggle('translate-x-5', isLivePreview);
+    toggleLivePreview(isLivePreview);
+    showToast(`Live Preview ${isLivePreview ? 'ON' : 'OFF'}`, isLivePreview ? 'success' : 'error');
+    if (isLivePreview) generateQrCode();
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      getEl(`${tab.dataset.tab}-tab`)?.classList.add('active');
+      if (isLivePreview) generateQrCode();
+    });
+  });
+
+  document.querySelectorAll('.accordion-header').forEach(header => {
+    header.addEventListener('click', () => {
+      const content = header.nextElementSibling;
+      header.querySelector('svg')?.classList.toggle('rotate-180');
+      if (content.style.maxHeight) { content.style.maxHeight = null; }
+      else { content.style.maxHeight = content.scrollHeight + "px"; }
+    });
+  });
+
+  // Logo handling
+  getEl('logo-upload').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      currentLogo = ev.target.result;
+      getEl('logo-preview').src = currentLogo; getEl('logo-preview').classList.remove('hidden');
+      getEl('logo-placeholder').classList.add('hidden'); getEl('remove-logo').classList.remove('hidden');
+      if (isLivePreview) generateQrCode();
+    };
+    reader.readAsDataURL(f);
+  });
+  getEl('remove-logo').addEventListener('click', () => {
+    currentLogo = null; getEl('logo-upload').value = '';
+    getEl('logo-preview').classList.add('hidden'); getEl('logo-placeholder').classList.remove('hidden');
+    getEl('remove-logo').classList.add('hidden');
+    if (isLivePreview) generateQrCode();
+  });
+  getEl('logo-size-slider').addEventListener('input', (e) => {
+    getEl('logo-size-value').textContent = e.target.value;
+    if (isLivePreview) generateQrCode();
+  });
+
+  // Copy/download
+  getEl('copy-btn').addEventListener('click', async () => {
+    try {
+      const blob = await qrCode.getRawData('png');
+      if (window.ClipboardItem) {
+        await navigator.clipboard.write([ new ClipboardItem({ 'image/png': blob }) ]);
+        showToast('QR Code copied to clipboard!', 'success');
+      } else {
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+        showToast('Clipboard unsupported. Opened image for manual copy.', 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Failed to copy. Try download.', 'error');
+    }
+  });
+  getEl('download-png-btn').addEventListener('click', () => qrCode.download({ name: 'qrcode', extension: 'png' }));
+  getEl('download-svg-btn').addEventListener('click', () => qrCode.download({ name: 'qrcode', extension: 'svg' }));
+  getEl('download-webp-btn').addEventListener('click', () => qrCode.download({ name: 'qrcode', extension: 'webp' }));
+
+  // initial UI state
+  document.querySelectorAll('.accordion-header').forEach(h => h.click()); // open all accordions
+  getEl('qr-data').value = "Welcome to the QR Code Forge & Studio!";
+  setVantaTheme('globe'); // default to premium 3D theme
+  generateQrCode();
+});
+</script>
+</body>
+</html>
